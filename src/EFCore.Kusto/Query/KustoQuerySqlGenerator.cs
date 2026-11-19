@@ -891,7 +891,7 @@ public sealed class KustoQuerySqlGenerator(QuerySqlGeneratorDependencies deps, b
                 Visit(proj.Expression);
             if (proj.Expression is ExistsExpression)
             {
-                Sql.Append(" | count | where Count  > 0 | project 1");
+                Sql.Append(" | count | project Exists = Count > 0");
             }
         }
 
