@@ -8,7 +8,7 @@
 
         <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
         <PackageId>EFCore.Kusto</PackageId>
-        <Version>0.3.6</Version>
+        <Version>0.3.7</Version>
         <Authors>Anas Ismail Khan</Authors>
         <Description>Entity Framework Core provider for Azure Data Explorer (Kusto) with LINQ-to-KQL translation and ASP.NET Core OData compatibility.</Description>
         <PackageTags>efcore;ef;entityframework;kusto;kql;azure;adx;odata;linq</PackageTags>
@@ -21,6 +21,16 @@
         <IncludeSymbols>true</IncludeSymbols>
         <SymbolPackageFormat>snupkg</SymbolPackageFormat>
         <PackageReleaseNotes>
+            Version 0.3.7:
+            - Fixed Any() throwing "Sequence contains no elements" when nothing matched: the query returned no row, but EF expects exactly one. It now always returns a single bool row, false when nothing matches.
+            - Fixed string constants in KQL not being escaped, so a quote, backslash or newline in the value produced invalid or altered KQL.
+
+            Version 0.3.6:
+            - Fixed per-group limits (a Take inside a grouped or per-parent subquery) numbering rows across the whole result and sometimes dropping their row filter. Rows are now numbered within each group and the filter is kept.
+            - Fixed APPLY partitions using top N by with several sort columns, which Kusto rejects. They now sort by every ordering, then take N.
+            - Fixed the APPLY restriction added in 0.3.5 holding the whole child table in memory, which could fail with E_LOW_MEMORY_CONDITION. The parent's keys are now on the left (join kind=rightsemi), so memory is bounded by the parent rows.
+            - Per-group limits are now computed inside a partition hint.strategy=native, and APPLY over any filtered parent table (not only a paged one) is restricted to that parent's keys.
+
             Version 0.3.5:
             - Fixed a collection $expand with a per-parent $orderby/$top (OUTER APPLY) on a paged parent sorting and partitioning the entire child table before joining it to the page. The child side is now restricted to the page's parent keys before partitioning.
             - Fixed CROSS APPLY (SelectMany over a correlated subquery) being emitted as a left outer join, which returned parents with no matching children. It is now an inner join.

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.7]
+### Fixed
+- `Any()` threw "Sequence contains no elements" when nothing matched, because the query returned no row and EF's shaper expects exactly one. It now always returns a single bool row, `false` when nothing matches.
+- String constants in KQL were written as `"{value}"` without escaping, so a quote, backslash or newline in the value produced invalid or altered KQL. They are now escaped.
+
 ## [0.3.6]
 ### Fixed
 - Per-group limits (a `Take` inside a grouped or per-parent subquery) numbered rows across the whole result and could drop their `row <= n` filter. Rows are now numbered within each group and the filter is kept.
