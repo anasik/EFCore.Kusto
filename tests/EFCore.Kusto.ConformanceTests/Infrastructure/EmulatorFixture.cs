@@ -27,6 +27,8 @@ public sealed class EmulatorFixture : IDisposable
     public string? Url { get; } = Environment.GetEnvironmentVariable(UrlVariable);
     public string? SkipReason { get; }
 
+    private static string LockPath => Path.Combine(Path.GetTempPath(), "efcore-kusto-emulator.lock");
+
     private readonly FileStream? _emulatorLock;
 
     public EmulatorFixture()
@@ -37,8 +39,22 @@ public sealed class EmulatorFixture : IDisposable
             return;
         }
 
-        _emulatorLock = AcquireEmulatorLock();
+        _emulatorLock = AcquireEmulatorLock(LockPath);
 
+        // xUnit doesn't dispose a fixture whose constructor threw, so release the lock here.
+        try
+        {
+            LoadSeedData();
+        }
+        catch
+        {
+            _emulatorLock.Dispose();
+            throw;
+        }
+    }
+
+    private void LoadSeedData()
+    {
         using var context = CreateContext();
         using var admin = KustoClientFactory.CreateCslAdminProvider(new KustoConnectionStringBuilder(Url) { InitialCatalog = Database });
         RefuseToReplaceForeignTables(admin, context.Model.GetEntityTypes().Select(e => e.GetTableName()!).ToHashSet());
@@ -62,9 +78,8 @@ public sealed class EmulatorFixture : IDisposable
     /// one may own the emulator at a time. The lock is held until <see cref="Dispose"/>, when the test class is done,
     /// and the operating system releases it if the host crashes.
     /// </summary>
-    private static FileStream AcquireEmulatorLock()
+    internal static FileStream AcquireEmulatorLock(string path)
     {
-        var path = Path.Combine(Path.GetTempPath(), "efcore-kusto-emulator.lock");
         var giveUp = DateTime.UtcNow + TimeSpan.FromMinutes(15);
         while (true)
         {
