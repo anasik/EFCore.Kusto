@@ -14,8 +14,9 @@ namespace EFCore.Kusto.ConformanceTests.Infrastructure;
 /// <c>KUSTO_EMULATOR_URL</c> (e.g. <c>http://localhost:8080</c>) to enable; without it the emulator tests skip.
 /// Setup drops and recreates the Customers, Orders, OrderLines and Products tables in <see cref="Database"/>. It only
 /// ever drops tables it created itself (they carry <see cref="TableMarker"/> as their docstring) and refuses to run
-/// when a table with one of those names exists without it, so a reused emulator's own data is never deleted. Run one
-/// target framework at a time: they share these tables.
+/// when a table with one of those names exists without it, so a reused emulator's own data is never deleted. Test
+/// hosts running at the same time (one per target framework) share these tables, so each fixture holds a
+/// machine-wide lock for its lifetime and they take turns.
 /// </summary>
 public sealed class EmulatorFixture : IDisposable
 {
@@ -26,6 +27,8 @@ public sealed class EmulatorFixture : IDisposable
     public string? Url { get; } = Environment.GetEnvironmentVariable(UrlVariable);
     public string? SkipReason { get; }
 
+    private readonly FileStream? _emulatorLock;
+
     public EmulatorFixture()
     {
         if (string.IsNullOrWhiteSpace(Url))
@@ -33,6 +36,8 @@ public sealed class EmulatorFixture : IDisposable
             SkipReason = $"{UrlVariable} is not set; start the Kusto emulator to run these tests.";
             return;
         }
+
+        _emulatorLock = AcquireEmulatorLock();
 
         using var context = CreateContext();
         using var admin = KustoClientFactory.CreateCslAdminProvider(new KustoConnectionStringBuilder(Url) { InitialCatalog = Database });
@@ -49,6 +54,28 @@ public sealed class EmulatorFixture : IDisposable
             admin.ExecuteControlCommand($".create table ['{table}'] ({schema}) with (docstring='{TableMarker}')");
             admin.ExecuteControlCommand(
                 $".set-or-append ['{table}'] <| datatable({schema}) [\n{string.Join(",\n", rows)}\n]");
+        }
+    }
+
+    /// <summary>
+    /// Every test host (one per target framework, possibly running at the same time) recreates the same tables, so only
+    /// one may own the emulator at a time. The lock is held until <see cref="Dispose"/>, when the test class is done,
+    /// and the operating system releases it if the host crashes.
+    /// </summary>
+    private static FileStream AcquireEmulatorLock()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "efcore-kusto-emulator.lock");
+        var giveUp = DateTime.UtcNow + TimeSpan.FromMinutes(15);
+        while (true)
+        {
+            try
+            {
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException) when (DateTime.UtcNow < giveUp)
+            {
+                Thread.Sleep(250);
+            }
         }
     }
 
@@ -91,5 +118,5 @@ public sealed class EmulatorFixture : IDisposable
         : clrType == typeof(Product) ? SeedData.Instance.ProductList
         : throw new InvalidOperationException($"No seed data for {clrType.Name}");
 
-    public void Dispose() { }
+    public void Dispose() => _emulatorLock?.Dispose();
 }
