@@ -1,4 +1,5 @@
 using EFCore.Kusto.ConformanceTests.Corpus;
+using EFCore.Kusto.Extensions;
 using EFCore.Kusto.ConformanceTests.Infrastructure;
 using EFCore.Kusto.ConformanceTests.Model;
 using Xunit;
@@ -11,7 +12,8 @@ namespace EFCore.Kusto.ConformanceTests;
 /// </summary>
 public class KqlValidationTests
 {
-    private static readonly ShopContext Context = ShopContext.Create("https://offline.kusto.windows.net", "db");
+    private static readonly ShopContext Context =
+        ShopContext.Create("https://offline.kusto.windows.net", "db", kusto => kusto.UseIsEmptyForStringIsNull());
     private static readonly KqlValidator Validator = new(Context);
 
     [Theory]

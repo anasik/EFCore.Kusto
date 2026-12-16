@@ -19,6 +19,8 @@ public sealed class SeedData : IShop
     private static readonly string[] Cities = { "Lahore", "Karachi", "O\"Brien Town", "Zoë", "back\\slash", "" };
     private static readonly string[] Statuses = { "open", "shipped", "cancelled", "Open" };
     private static readonly string[] Categories = { "tools", "toys", "food", "line\nbreak" };
+    // A nullable string column: customers 2, 4, 7, 9 and 12 have no nickname. No empty strings here, which read back as null.
+    private static readonly string?[] Nicknames = { "Bob", "Alice", null, "ZED", null };
 
     // Declared after the arrays above: static fields initialize in declaration order, and Build reads them.
     public static readonly SeedData Instance = Build();
@@ -49,8 +51,10 @@ public sealed class SeedData : IShop
             {
                 Id = c,
                 Name = c == 3 ? "O\"Brien" : $"Customer {c}",
-                City = Cities[c % Cities.Length],
+                // Customer 7 would be in Karachi; its padded city gives Trim() something to trim.
+                City = c == 7 ? "  Karachi  " : Cities[c % Cities.Length],
                 Code = $"C{c:000}",
+                Nickname = Nicknames[c % Nicknames.Length],
                 Tier = c % 3,
                 IsActive = c % 4 != 0,
                 CreatedAt = start.AddDays(c * 3).AddHours(c),

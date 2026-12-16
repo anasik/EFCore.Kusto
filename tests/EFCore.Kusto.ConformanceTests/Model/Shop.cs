@@ -12,6 +12,7 @@ public sealed class Customer
     public string Name { get; set; } = "";
     public string City { get; set; } = "";
     public string Code { get; set; } = "";
+    public string? Nickname { get; set; }
     public int Tier { get; set; }
     public bool IsActive { get; set; }
     public DateTime CreatedAt { get; set; }

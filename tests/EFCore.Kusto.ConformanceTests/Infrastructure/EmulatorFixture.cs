@@ -126,7 +126,9 @@ public sealed class EmulatorFixture : IDisposable
                 "Use a fresh emulator, or drop them yourself first, e.g. .drop tables (" + string.Join(", ", foreign) + ") ifexists.");
     }
 
-    public ShopContext CreateContext() => ShopContext.Create(Url!, Database, kusto => kusto.UseNoAuthentication());
+    // UseIsEmptyForStringIsNull: Kusto strings are never null, so `x.Field == null` only finds missing values as isempty().
+    public ShopContext CreateContext() =>
+        ShopContext.Create(Url!, Database, kusto => kusto.UseNoAuthentication().UseIsEmptyForStringIsNull());
 
     private static List<(string Name, string Type, IProperty Property)> Columns(IEntityType entity)
     {

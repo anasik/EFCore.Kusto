@@ -75,13 +75,41 @@ public static class QueryCorpus
             Q("where_tolower_contains", s => s.Customers.Where(c => c.Name.ToLower().Contains("o")).OrderBy(c => c.Id).Select(c => c.Id)),
             Q("where_tolower_contains_parameter", s => s.Customers.Where(c => c.Name.ToLower().Contains(term)).OrderBy(c => c.Id).Select(c => c.Id)),
             Q("where_toupper_equals", s => s.Customers.Where(c => c.City.ToUpper() == "LAHORE").OrderBy(c => c.Id).Select(c => c.Id)),
-            Q("where_trim_equals", s => s.Customers.Where(c => c.City.Trim() == "Lahore").OrderBy(c => c.Id).Select(c => c.Id)),
-            Q("where_length", s => s.Customers.Where(c => c.Name.Length > 3).OrderBy(c => c.Id).Select(c => c.Id)),
+            // Customer 7's city is "  Karachi  ", so only a working Trim() matches it.
+            Q("where_trim_equals", s => s.Customers.Where(c => c.City.Trim() == "Karachi").OrderBy(c => c.Id).Select(c => c.Id)),
+            // "Customer 10".."Customer 12" are the only names longer than 10 characters.
+            Q("where_length", s => s.Customers.Where(c => c.Name.Length > 10).OrderBy(c => c.Id).Select(c => c.Id)),
+            // Statuses include both "open" and "Open".
+            Q("where_tolower_status", s => s.Orders.Where(o => o.Status.ToLower() == "open").OrderBy(o => o.Id).Select(o => o.Id)),
+            Q("order_by_tolower_status", s => s.Orders.OrderBy(o => o.Status.ToLower()).ThenBy(o => o.Id).Select(o => o.Id)),
             // Code is always like "C001", so Substring stays in range; City includes "", where C# throws and Kusto does not.
             Q("where_substring", s => s.Customers.Where(c => c.Code.Substring(1) == "001").OrderBy(c => c.Id).Select(c => c.Id)),
             Q("where_substring_length", s => s.Customers.Where(c => c.Code.Substring(1, 2) == "00").OrderBy(c => c.Id).Select(c => c.Id)),
-            Q("where_indexof", s => s.Customers.Where(c => c.Name.IndexOf("a") >= 0).OrderBy(c => c.Id).Select(c => c.Id)),
-            Q("order_by_tolower", s => s.Customers.OrderBy(c => c.Name.ToLower()).ThenBy(c => c.Id).Select(c => c.Id)),
+            // "Customer 1", "Customer 10".. have their first '1' at index 9; no name contains "zzz".
+            Q("where_indexof_position", s => s.Customers.Where(c => c.Name.IndexOf("1") == 9).OrderBy(c => c.Id).Select(c => c.Id)),
+            Q("where_indexof_not_found", s => s.Customers.Where(c => c.Name.IndexOf("zzz") == -1).OrderBy(c => c.Id).Select(c => c.Id)),
+
+            // The values themselves, row by row, including the awkward cities ("Zoë", a backslash, a quote, padding).
+            // String results skip the empty city: the provider reads "" back as null, which select_empty_string shows.
+            Q("select_tolower", s => s.Customers.Where(c => c.City != "").OrderBy(c => c.Id).Select(c => new { c.Id, Lower = c.City.ToLower() })),
+            Q("select_toupper", s => s.Customers.Where(c => c.City != "").OrderBy(c => c.Id).Select(c => new { c.Id, Upper = c.City.ToUpper() })),
+            Q("select_trim", s => s.Customers.Where(c => c.City != "").OrderBy(c => c.Id).Select(c => new { c.Id, Trimmed = c.City.Trim() })),
+            // Nickname is a nullable string, which is the shape OData concat() and ?? run into: EF wraps a nullable
+            // operand so a missing value counts as "". Customers 2, 4, 7, 9 and 12 have none.
+            Q("where_nullable_string_is_null", s => s.Customers.Where(c => c.Nickname == null).OrderBy(c => c.Id).Select(c => c.Id)),
+            Q("where_nullable_string_not_null", s => s.Customers.Where(c => c.Nickname != null).OrderBy(c => c.Id).Select(c => c.Id)),
+            Q("select_nullable_string", s => s.Customers.OrderBy(c => c.Id).Select(c => new { c.Id, c.Nickname })),
+            Q("select_coalesce_string", s => s.Customers.OrderBy(c => c.Id).Select(c => new { c.Id, Nick = c.Nickname ?? "none" })),
+            Q("select_concat_nullable", s => s.Customers.OrderBy(c => c.Id).Select(c => new { c.Id, Label = c.Name + c.Nickname })),
+            Q("select_concat_nullable_middle", s => s.Customers.OrderBy(c => c.Id).Select(c => new { c.Id, Label = c.Code + "/" + c.Nickname + "/" + c.Name })),
+            Q("where_concat_nullable_equals", s => s.Customers.Where(c => c.Name + c.Nickname == "Customer 5Bob").OrderBy(c => c.Id).Select(c => c.Id)),
+            Q("where_tolower_nullable", s => s.Customers.Where(c => c.Nickname != null && c.Nickname.ToLower() == "zed").OrderBy(c => c.Id).Select(c => c.Id)),
+            Q("where_length_nullable", s => s.Customers.Where(c => c.Nickname != null && c.Nickname.Length > 3).OrderBy(c => c.Id).Select(c => c.Id)),
+            Q("select_empty_string", s => s.Customers.OrderBy(c => c.Id).Select(c => new { c.Id, c.City }),
+                knownIssue: "an empty string is read back as null (KustoDataReader.GetString maps \"\" to null); no issue filed yet"),
+            Q("select_length", s => s.Customers.OrderBy(c => c.Id).Select(c => new { c.Id, Length = c.City.Length })),
+            Q("select_indexof", s => s.Customers.OrderBy(c => c.Id).Select(c => new { c.Id, Index = c.City.IndexOf("a") })),
+            Q("select_substring", s => s.Customers.OrderBy(c => c.Id).Select(c => new { c.Id, Part = c.Code.Substring(1, 2) })),
 
             // Projection
             Q("select_arithmetic", s => s.OrderLines.OrderBy(l => l.Id).Select(l => new { l.Id, Amount = l.Price * l.Quantity, Double = l.Quantity * 2 })),
@@ -101,6 +129,13 @@ public static class QueryCorpus
             Q("group_by_two_keys", s => s.Orders.GroupBy(o => new { o.CustomerId, o.Status })
                 .Select(g => new { g.Key.CustomerId, g.Key.Status, Count = g.Count() }), ordered: false),
             Q("group_by_having", s => s.Orders.GroupBy(o => o.Status).Where(g => g.Count() > 5).Select(g => g.Key), ordered: false),
+            // String functions as group keys and inside aggregates: the summarize path is separate from where/select.
+            // "open" and "Open" fall into one group once lowered.
+            Q("group_by_tolower_key", s => s.Orders.GroupBy(o => o.Status.ToLower()).Select(g => new { Status = g.Key, Count = g.Count() }), ordered: false),
+            Q("group_by_length_key", s => s.Customers.GroupBy(c => c.Name.Length).Select(g => new { Length = g.Key, Count = g.Count() }), ordered: false),
+            Q("group_by_max_length", s => s.Customers.GroupBy(c => c.Tier).Select(g => new { Tier = g.Key, Longest = g.Max(c => c.Name.Length) }), ordered: false),
+            Q("group_by_sum_length", s => s.Customers.GroupBy(c => c.Tier).Select(g => new { Tier = g.Key, Total = g.Sum(c => c.Name.Length) }), ordered: false),
+            Q("group_by_nullable_string_key", s => s.Customers.GroupBy(c => c.Nickname).Select(g => new { Nick = g.Key, Count = g.Count() }), ordered: false),
             Q("distinct", s => s.Orders.Select(o => o.Status).Distinct(), ordered: false, knownIssue: "#10 Distinct() is dropped"),
 
             // Joins: Name, Code and CreatedAt exist on both sides.
@@ -155,6 +190,8 @@ public static class QueryCorpus
             new("any_true", s => s.Customers.Any(c => c.City == city)),
             new("any_false", s => s.Customers.Any(c => c.City == "Nowhere")),
             new("sum", s => s.OrderLines.Sum(l => l.Quantity)),
+            new("max_name_length", s => s.Customers.Max(c => c.Name.Length)),
+            new("sum_name_length", s => s.Customers.Sum(c => c.Name.Length)),
             new("max_decimal", s => s.Orders.Max(o => o.Total)),
             new("min_datetime", s => s.Orders.Min(o => o.CreatedAt)),
         };
