@@ -166,6 +166,20 @@ public sealed class KustoQuerySqlGenerator(QuerySqlGeneratorDependencies deps, b
                                   && _sqlToKqlAggregate.ContainsKey(coalesced.Name))
             return Visit(coalesced);
 
+        // Kusto function names are case-sensitive: EF's uppercase COALESCE is `coalesce`.
+        if (fn.Name == "COALESCE" && fn.Arguments is { Count: > 0 })
+        {
+            Sql.Append("coalesce(");
+            for (var i = 0; i < fn.Arguments.Count; i++)
+            {
+                if (i > 0) Sql.Append(", ");
+                Visit(fn.Arguments[i]);
+            }
+
+            Sql.Append(")");
+            return fn;
+        }
+
         if (!_sqlToKqlAggregate.TryGetValue(fn.Name, out var kql))
             return base.VisitSqlFunction(fn);
 
@@ -820,6 +834,17 @@ public sealed class KustoQuerySqlGenerator(QuerySqlGeneratorDependencies deps, b
         var left = sqlBinaryExpression.Left;
         var right = sqlBinaryExpression.Right;
         var operatorType = sqlBinaryExpression.OperatorType;
+
+        // Kusto's + does not concatenate strings; OData concat() reaches here as string Add.
+        if (operatorType == ExpressionType.Add && sqlBinaryExpression.Type == typeof(string))
+        {
+            Sql.Append("strcat(");
+            Visit(left);
+            Sql.Append(", ");
+            Visit(right);
+            Sql.Append(")");
+            return sqlBinaryExpression;
+        }
 
         if (left.TypeMapping is StringTypeMapping && right.TypeMapping is StringTypeMapping)
         {
