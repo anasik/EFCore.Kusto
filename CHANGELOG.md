@@ -3,6 +3,7 @@
 ## [0.4.0]
 ### Added
 - `ToLower()`, `ToUpper()`, `Trim()`, `Substring(int)`, `Substring(int, int)`, `IndexOf(string)` and `string.Length` now translate to `tolower`, `toupper`, `trim`, `substring`, `indexof` and `strlen`. These are the OData `tolower`, `toupper`, `trim`, `substring`, `indexof` and `length` filter functions, which used to fail with "Expression not translatable to Kusto", including inside `contains(tolower(x), 'y')` and `$orderby`. The `CultureInfo` and `char` overloads are not translated and still throw, because Kusto's `tolower` and `toupper` are culture-invariant.
+- `UseNoAuthentication()` on `KustoDbContextOptionsBuilder` sends no credentials, for endpoints without authentication such as the local Kusto emulator. The Kusto client refuses to send a token over plain HTTP, so the emulator was unreachable before. It clears any credentials set earlier.
 
 ### Fixed
 - String concatenation (OData `concat()`, `string.Concat` and `+` on strings) was written as `COALESCE(a, '') + COALESCE(b, '')`, which Kusto rejects. It is now `strcat(coalesce(a, ""), coalesce(b, ""))`.
