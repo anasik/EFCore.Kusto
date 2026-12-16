@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using EFCore.Kusto.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -228,7 +229,19 @@ public class KustoStringMethodTranslationTests
         using var context = CreateContext();
         var (query, expected) = Cases[name];
 
-        Assert.Equal(expected, query(context).ToQueryString().Replace("\r\n", "\n"));
+        Assert.Equal(expected, NormalizeParameterNames(query(context).ToQueryString().Replace("\r\n", "\n")));
+    }
+
+    /// <summary>
+    /// EF Core 8 and 9 name a captured variable <c>term_0</c>, EF Core 10 names it <c>term</c>. Renames the former to
+    /// the latter so the exact-KQL expectations hold on every target framework.
+    /// </summary>
+    private static string NormalizeParameterNames(string kql)
+    {
+        foreach (Match m in Regex.Matches(kql, @"^-- (?<full>(?<name>\w+?)_\d+)='", RegexOptions.Multiline))
+            kql = Regex.Replace(kql, $@"\b{m.Groups["full"].Value}\b", m.Groups["name"].Value);
+
+        return kql;
     }
 
     [Fact]
