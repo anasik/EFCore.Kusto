@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0]
+### Added
+- `ToLower()`, `ToUpper()`, `Trim()`, `Substring(int)`, `Substring(int, int)`, `IndexOf(string)` and `string.Length` now translate to `tolower`, `toupper`, `trim`, `substring`, `indexof` and `strlen`. These are the OData `tolower`, `toupper`, `trim`, `substring`, `indexof` and `length` filter functions, which used to fail with "Expression not translatable to Kusto", including inside `contains(tolower(x), 'y')` and `$orderby`. The `CultureInfo` and `char` overloads are not translated and still throw, because Kusto's `tolower` and `toupper` are culture-invariant.
+
+### Fixed
+- String concatenation (OData `concat()`, `string.Concat` and `+` on strings) was written as `COALESCE(a, '') + COALESCE(b, '')`, which Kusto rejects. It is now `strcat(coalesce(a, ""), coalesce(b, ""))`.
+- `??` on a string was written as the uppercase SQL `COALESCE(...)`, which Kusto does not know. It is now the lowercase `coalesce(...)`.
+
 ## [0.3.7]
 ### Fixed
 - `Any()` threw "Sequence contains no elements" when nothing matched, because the query returned no row and EF's shaper expects exactly one. It now always returns a single bool row, `false` when nothing matches.

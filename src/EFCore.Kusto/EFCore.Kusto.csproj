@@ -8,7 +8,7 @@
 
         <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
         <PackageId>EFCore.Kusto</PackageId>
-        <Version>0.3.7</Version>
+        <Version>0.4.0</Version>
         <Authors>Anas Ismail Khan</Authors>
         <Description>Entity Framework Core provider for Azure Data Explorer (Kusto) with LINQ-to-KQL translation and ASP.NET Core OData compatibility.</Description>
         <PackageTags>efcore;ef;entityframework;kusto;kql;azure;adx;odata;linq</PackageTags>
@@ -21,6 +21,11 @@
         <IncludeSymbols>true</IncludeSymbols>
         <SymbolPackageFormat>snupkg</SymbolPackageFormat>
         <PackageReleaseNotes>
+            Version 0.4.0:
+            - Added translation of ToLower(), ToUpper(), Trim(), Substring(int), Substring(int, int), IndexOf(string) and string.Length to tolower, toupper, trim, substring, indexof and strlen. These are the OData tolower, toupper, trim, substring, indexof and length filter functions, which used to fail with "Expression not translatable to Kusto", including inside contains(tolower(x), 'y') and $orderby. The CultureInfo and char overloads are not translated and still throw, because Kusto's tolower and toupper are culture-invariant.
+            - Fixed string concatenation (OData concat(), string.Concat and + on strings) being written as COALESCE(a, '') + COALESCE(b, ''), which Kusto rejects. It is now strcat(coalesce(a, ""), coalesce(b, "")).
+            - Fixed ?? on a string being written as the uppercase SQL COALESCE(...), which Kusto does not know. It is now the lowercase coalesce(...).
+
             Version 0.3.7:
             - Fixed Any() throwing "Sequence contains no elements" when nothing matched: the query returned no row, but EF expects exactly one. It now always returns a single bool row, false when nothing matches.
             - Fixed string constants in KQL not being escaped, so a quote, backslash or newline in the value produced invalid or altered KQL.
