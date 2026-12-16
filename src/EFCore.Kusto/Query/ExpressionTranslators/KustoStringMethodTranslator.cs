@@ -32,12 +32,57 @@ public sealed class KustoStringMethodTranslator(ISqlExpressionFactory sqlExpress
     private static readonly MethodInfo EndsWithMethod =
         typeof(string).GetMethod(nameof(string.EndsWith), [typeof(string)])!;
 
+    // Only the parameterless / culture-less overloads are matched: Kusto's tolower/toupper
+    // are culture-invariant, so the CultureInfo overloads are left untranslated and fail
+    // loudly instead of silently dropping the culture.
+    private static readonly MethodInfo ToLowerMethod =
+        typeof(string).GetMethod(nameof(string.ToLower), Type.EmptyTypes)!;
+
+    private static readonly MethodInfo ToUpperMethod =
+        typeof(string).GetMethod(nameof(string.ToUpper), Type.EmptyTypes)!;
+
+    private static readonly MethodInfo TrimMethod =
+        typeof(string).GetMethod(nameof(string.Trim), Type.EmptyTypes)!;
+
+    private static readonly MethodInfo SubstringMethod =
+        typeof(string).GetMethod(nameof(string.Substring), [typeof(int)])!;
+
+    private static readonly MethodInfo SubstringLengthMethod =
+        typeof(string).GetMethod(nameof(string.Substring), [typeof(int), typeof(int)])!;
+
+    private static readonly MethodInfo IndexOfMethod =
+        typeof(string).GetMethod(nameof(string.IndexOf), [typeof(string)])!;
+
     public SqlExpression? Translate(
         SqlExpression? instance,
         MethodInfo method,
         IReadOnlyList<SqlExpression> arguments,
         IDiagnosticsLogger<DbLoggerCategory.Query> logger)
     {
+        if (method == ToLowerMethod)
+            return StringFunction("tolower", typeof(string), instance!);
+
+        if (method == ToUpperMethod)
+            return StringFunction("toupper", typeof(string), instance!);
+
+        if (method == TrimMethod)
+            return sqlExpressionFactory.ApplyDefaultTypeMapping(
+                sqlExpressionFactory.Function(
+                    "trim",
+                    new[] { sqlExpressionFactory.Constant(@"\s+"), instance! },
+                    nullable: true,
+                    argumentsPropagateNullability: new[] { false, true },
+                    typeof(string)));
+
+        if (method == SubstringMethod)
+            return StringFunction("substring", typeof(string), instance!, arguments[0]);
+
+        if (method == SubstringLengthMethod)
+            return StringFunction("substring", typeof(string), instance!, arguments[0], arguments[1]);
+
+        if (method == IndexOfMethod)
+            return StringFunction("indexof", typeof(int), instance!, arguments[0]);
+
         if (method == IsNullOrEmptyMethod)
             return IsEmpty(arguments[0]);
 
@@ -79,6 +124,18 @@ public sealed class KustoStringMethodTranslator(ISqlExpressionFactory sqlExpress
         var boolMapping = sqlExpressionFactory.ApplyDefaultTypeMapping(sqlExpressionFactory.Constant(true)).TypeMapping;
         return new KustoStringOperatorExpression(kustoOperator, operand, pattern, boolMapping);
     }
+
+    // Default mapping applied so the result can be an operand of a custom node such as
+    // KustoStringOperatorExpression (e.g. tolower(x) contains_cs ...), which EF's type-mapping
+    // postprocessor rejects when the operand has none.
+    private SqlExpression StringFunction(string name, Type returnType, params SqlExpression[] args)
+        => sqlExpressionFactory.ApplyDefaultTypeMapping(
+            sqlExpressionFactory.Function(
+                name,
+                args,
+                nullable: true,
+                argumentsPropagateNullability: args.Select(_ => true).ToArray(),
+                returnType))!;
 
     private SqlExpression IsEmpty(SqlExpression argument)
         => sqlExpressionFactory.Function(

@@ -7,6 +7,9 @@ public sealed class KustoMemberTranslatorProvider : RelationalMemberTranslatorPr
     public KustoMemberTranslatorProvider(RelationalMemberTranslatorProviderDependencies dependencies)
         : base(dependencies)
     {
-        AddTranslators([new KustoDateTimeMemberTranslator(dependencies.SqlExpressionFactory)]);
+        AddTranslators([
+            new KustoDateTimeMemberTranslator(dependencies.SqlExpressionFactory),
+            new KustoStringMemberTranslator(dependencies.SqlExpressionFactory)
+        ]);
     }
 }
