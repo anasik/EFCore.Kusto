@@ -12,6 +12,12 @@ export KUSTO_EMULATOR_URL="http://localhost:${PORT}"
 
 cd "$(dirname "$0")/.."
 
+# A running container keeps the port it was started with; recreate it when that isn't the requested one.
+if docker ps --format '{{.Names}}' | grep -qx "$CONTAINER" && ! docker port "$CONTAINER" 8080/tcp | grep -q ":${PORT}\$"; then
+  echo "Recreating $CONTAINER: it is not mapped to port ${PORT}."
+  docker rm -f "$CONTAINER" >/dev/null
+fi
+
 if ! docker ps --format '{{.Names}}' | grep -qx "$CONTAINER"; then
   docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
   echo "Starting the Kusto emulator..."
@@ -37,5 +43,7 @@ dotnet test EFCore.Kusto.sln -p:TestTfmsInParallel=false
 
 if [ "${1:-}" = "--mutation" ]; then
   dotnet tool restore
-  dotnet stryker --config-file stryker-config.json
+  # Stryker runs mutant test sessions in parallel, and every emulator fixture recreates the same tables, so the
+  # emulator tests are left out of the mutation run.
+  env -u KUSTO_EMULATOR_URL dotnet stryker --config-file stryker-config.json
 fi
