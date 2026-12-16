@@ -11,6 +11,9 @@ namespace EFCore.Kusto.ConformanceTests.Infrastructure;
 /// <summary>
 /// Loads <see cref="SeedData"/> into a local Kusto emulator (the <c>kustainer-linux</c> container). Set
 /// <c>KUSTO_EMULATOR_URL</c> (e.g. <c>http://localhost:8080</c>) to enable; without it the emulator tests skip.
+/// Setup DROPS and recreates the Customers, Orders, OrderLines and Products tables in <see cref="Database"/>, so
+/// point it only at a throwaway emulator, never at one holding data you want to keep. Run one target framework at
+/// a time: they share these tables.
 /// </summary>
 public sealed class EmulatorFixture : IDisposable
 {
