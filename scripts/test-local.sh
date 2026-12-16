@@ -15,7 +15,7 @@ cd "$(dirname "$0")/.."
 if ! docker ps --format '{{.Names}}' | grep -qx "$CONTAINER"; then
   docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
   echo "Starting the Kusto emulator..."
-  docker run -d --name "$CONTAINER" --platform linux/amd64 -e ACCEPT_EULA=Y -p "${PORT}:8080" "$IMAGE" >/dev/null
+  docker run -d --name "$CONTAINER" --platform linux/amd64 -e ACCEPT_EULA=Y -p "127.0.0.1:${PORT}:8080" "$IMAGE" >/dev/null
 fi
 
 echo "Waiting for the emulator at ${KUSTO_EMULATOR_URL}..."
@@ -32,7 +32,8 @@ if [ -z "${ready:-}" ]; then
   exit 1
 fi
 
-dotnet test EFCore.Kusto.sln
+# Target frameworks run one at a time: every emulator fixture drops and recreates the same tables.
+dotnet test EFCore.Kusto.sln -p:TestTfmsInParallel=false
 
 if [ "${1:-}" = "--mutation" ]; then
   dotnet tool restore
