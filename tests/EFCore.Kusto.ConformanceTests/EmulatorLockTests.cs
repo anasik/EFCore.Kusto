@@ -33,6 +33,43 @@ public class EmulatorLockTests
     }
 
     [Fact]
+    public void Lock_is_released_when_setup_throws()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"efcore-kusto-lock-test-{Guid.NewGuid():N}");
+        try
+        {
+            Assert.Throws<InvalidOperationException>(
+                () => EmulatorFixture.LockAndRun(path, () => throw new InvalidOperationException("setup failed")));
+
+            // xUnit doesn't dispose a fixture whose constructor threw, so nothing else would release the lock.
+            // Opening without waiting throws if it is still held.
+            using var free = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            Assert.NotNull(free);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Lock_stays_held_after_a_successful_setup()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"efcore-kusto-lock-test-{Guid.NewGuid():N}");
+        try
+        {
+            using var held = EmulatorFixture.LockAndRun(path, () => { });
+
+            Assert.Throws<IOException>(
+                () => new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Lock_is_free_again_after_release()
     {
         var path = Path.Combine(Path.GetTempPath(), $"efcore-kusto-lock-test-{Guid.NewGuid():N}");

@@ -39,18 +39,28 @@ public sealed class EmulatorFixture : IDisposable
             return;
         }
 
-        _emulatorLock = AcquireEmulatorLock(LockPath);
+        _emulatorLock = LockAndRun(LockPath, LoadSeedData);
+    }
 
-        // xUnit doesn't dispose a fixture whose constructor threw, so release the lock here.
+    /// <summary>
+    /// Takes the lock, runs <paramref name="setup"/>, and returns the lock still held. If setup throws, the lock is
+    /// released first: xUnit doesn't dispose a fixture whose constructor threw, so nothing else would release it and
+    /// other test hosts would stay blocked.
+    /// </summary>
+    internal static FileStream LockAndRun(string lockPath, Action setup)
+    {
+        var emulatorLock = AcquireEmulatorLock(lockPath);
         try
         {
-            LoadSeedData();
+            setup();
         }
         catch
         {
-            _emulatorLock.Dispose();
+            emulatorLock.Dispose();
             throw;
         }
+
+        return emulatorLock;
     }
 
     private void LoadSeedData()
