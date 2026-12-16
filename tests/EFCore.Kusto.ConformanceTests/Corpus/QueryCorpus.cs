@@ -44,6 +44,7 @@ public static class QueryCorpus
         var since = new DateTime(2025, 1, 15, 0, 0, 0, DateTimeKind.Utc);
         var top = 2;
         var skip = 3;
+        var term = "o";
 
         return new List<QueryCase>
         {
@@ -68,14 +69,22 @@ public static class QueryCorpus
             Q("where_string_contains", s => s.Orders.Where(o => o.Name.Contains("10")).OrderBy(o => o.Id).Select(o => o.Id)),
             Q("where_string_starts_ends", s => s.Orders.Where(o => o.Code.StartsWith("O") && o.Code.EndsWith("1")).OrderBy(o => o.Id).Select(o => o.Id)),
             Q("where_case_sensitive_equals", s => s.Orders.Where(o => o.Status == "open").OrderBy(o => o.Id).Select(o => o.Id)),
+            Q("where_tolower_contains", s => s.Customers.Where(c => c.Name.ToLower().Contains("o")).OrderBy(c => c.Id).Select(c => c.Id)),
+            Q("where_tolower_contains_parameter", s => s.Customers.Where(c => c.Name.ToLower().Contains(term)).OrderBy(c => c.Id).Select(c => c.Id)),
+            Q("where_toupper_equals", s => s.Customers.Where(c => c.City.ToUpper() == "LAHORE").OrderBy(c => c.Id).Select(c => c.Id)),
+            Q("where_trim_equals", s => s.Customers.Where(c => c.City.Trim() == "Lahore").OrderBy(c => c.Id).Select(c => c.Id)),
+            Q("where_length", s => s.Customers.Where(c => c.Name.Length > 3).OrderBy(c => c.Id).Select(c => c.Id)),
+            // Code is always like "C001", so Substring stays in range; City includes "", where C# throws and Kusto does not.
+            Q("where_substring", s => s.Customers.Where(c => c.Code.Substring(1) == "001").OrderBy(c => c.Id).Select(c => c.Id)),
+            Q("where_substring_length", s => s.Customers.Where(c => c.Code.Substring(1, 2) == "00").OrderBy(c => c.Id).Select(c => c.Id)),
+            Q("where_indexof", s => s.Customers.Where(c => c.Name.IndexOf("a") >= 0).OrderBy(c => c.Id).Select(c => c.Id)),
+            Q("order_by_tolower", s => s.Customers.OrderBy(c => c.Name.ToLower()).ThenBy(c => c.Id).Select(c => c.Id)),
 
             // Projection
             Q("select_arithmetic", s => s.OrderLines.OrderBy(l => l.Id).Select(l => new { l.Id, Amount = l.Price * l.Quantity, Double = l.Quantity * 2 })),
             Q("select_conditional", s => s.Customers.OrderBy(c => c.Id).Select(c => new { c.Id, Level = c.Tier > 1 ? "gold" : "standard" })),
-            Q("select_coalesce", s => s.Orders.OrderBy(o => o.Id).Select(o => new { o.Id, D = o.Discount ?? 0.0 }),
-                knownIssue: "#14 ?? written as SQL COALESCE instead of coalesce"),
-            Q("select_string_concat", s => s.Customers.OrderBy(c => c.Id).Select(c => new { c.Id, Label = c.Code + "-" + c.Name }),
-                knownIssue: "#15 string + written as + instead of strcat"),
+            Q("select_coalesce", s => s.Orders.OrderBy(o => o.Id).Select(o => new { o.Id, D = o.Discount ?? 0.0 })),
+            Q("select_string_concat", s => s.Customers.OrderBy(c => c.Id).Select(c => new { c.Id, Label = c.Code + "-" + c.Name })),
             Q("select_date_part", s => s.Orders.OrderBy(o => o.Id).Select(o => new { o.Id, o.CreatedAt.Year, o.CreatedAt.Month, o.CreatedAt.Day })),
 
             // Ordering and paging
@@ -141,7 +150,7 @@ public static class QueryCorpus
             new("count_all", s => s.Orders.Count()),
             new("count_filtered", s => s.Orders.Count(o => o.Status == "open")),
             new("any_true", s => s.Customers.Any(c => c.City == city)),
-            new("any_false", s => s.Customers.Any(c => c.City == "Nowhere"), KnownIssue: "#24 Any() that should be false throws"),
+            new("any_false", s => s.Customers.Any(c => c.City == "Nowhere")),
             new("sum", s => s.OrderLines.Sum(l => l.Quantity)),
             new("max_decimal", s => s.Orders.Max(o => o.Total)),
             new("min_datetime", s => s.Orders.Min(o => o.CreatedAt)),
