@@ -30,6 +30,8 @@ public class KustoModificationCommandBatch(
     private const string RowSeparator = ",\n";
     private const string PredicateSeparator = " or ";
     private const string AssignmentSeparator = ", ";
+    private const string StringColumnType = "string";
+    private const string TextMarker = "'";
 
     private readonly StringBuilder _rows = new();
     private readonly StringBuilder _predicates = new();
@@ -72,7 +74,6 @@ public class KustoModificationCommandBatch(
         var predicate = KustoUpdateSqlGenerator.BuildPredicate(command);
         var newColumns = command.ColumnModifications
             .Where(c => c.IsWrite && !_columns.Contains(c.ColumnName))
-            .Select(c => c.ColumnName)
             .ToList();
         var assignments = newColumns.Select(AssignChangedColumn).ToList();
 
@@ -89,7 +90,7 @@ public class KustoModificationCommandBatch(
             Append(_assignments, AssignmentSeparator, assignment);
         }
 
-        _columns.UnionWith(newColumns);
+        _columns.UnionWith(newColumns.Select(c => c.ColumnName));
         return true;
     }
 
@@ -127,7 +128,15 @@ public class KustoModificationCommandBatch(
         => string.Join(", ", KeyColumns(command)
             .Select(c => KustoLiteral.Format(c.Value ?? c.OriginalValue, c.ColumnType))
             .Append($"dynamic({{{string.Join(", ", command.ColumnModifications.Where(c => c.IsWrite)
-                .Select(c => $"{KustoLiteral.Format(c.ColumnName, "string")}: {DynamicValue(c.Value, c.ColumnType)}"))}}})"));
+                .Select(c => $"{KustoLiteral.Format(c.ColumnName, StringColumnType)}: {ChangedValue(c)}"))}}})"));
+
+    private static string ChangedValue(IColumnModification column)
+        => IsString(column)
+            ? MarkAsText(KustoLiteral.Format(column.Value, column.ColumnType))
+            : DynamicValue(column.Value, column.ColumnType);
+
+    private static string MarkAsText(string stringLiteral)
+        => $"\"{TextMarker}{stringLiteral[1..]}";
 
     private static string DynamicValue(object? value, string? columnType)
     {
@@ -139,8 +148,17 @@ public class KustoModificationCommandBatch(
             : literal;
     }
 
-    private static string AssignChangedColumn(string column)
-        => $"{column} = iff(bag_has_key(changes, '{column}'), changes['{column}'], {column})";
+    private static string AssignChangedColumn(IColumnModification column)
+    {
+        var name = column.ColumnName;
+        var changedValue = IsString(column)
+            ? $"substring(tostring(changes['{name}']), {TextMarker.Length})"
+            : $"changes['{name}']";
+        return $"{name} = iff(bag_has_key(changes, '{name}'), {changedValue}, {name})";
+    }
+
+    private static bool IsString(IColumnModification column)
+        => column.ColumnType == StringColumnType;
 
     private static IEnumerable<IColumnModification> KeyColumns(IReadOnlyModificationCommand command)
         => command.ColumnModifications.Where(c => c.IsKey);

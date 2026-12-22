@@ -93,6 +93,27 @@ public class KustoUpdateBatchTests
     }
 
     [Fact]
+    public void Changed_text_is_marked_so_kusto_keeps_guid_and_date_lookalikes_as_written()
+    {
+        var capture = new CaptureAndSuppress();
+        using var context = new TestContext(capture, null);
+        var item = new Item { Id = "K0001", Name = "Original", Note = "Original" };
+        context.Attach(item);
+        item.Name = "6496285D-C352-474A-92CD-F6A1EDC062FC";
+        item.Note = null;
+        item.Quantity = 2;
+
+        context.SaveChanges();
+
+        var command = Assert.Single(capture.Commands);
+        Assert.Contains("\"Name\": \"'6496285D-C352-474A-92CD-F6A1EDC062FC\"", command);
+        Assert.Contains("\"Note\": \"'\"", command);
+        Assert.Contains("\"Quantity\": 2", command);
+        Assert.Contains("Name = iff(bag_has_key(changes, 'Name'), substring(tostring(changes['Name']), 1), Name)", command);
+        Assert.Contains("Quantity = iff(bag_has_key(changes, 'Quantity'), changes['Quantity'], Quantity)", command);
+    }
+
+    [Fact]
     public void Inserted_dates_are_sent_as_plain_date_strings()
     {
         var capture = new CaptureAndSuppress();
