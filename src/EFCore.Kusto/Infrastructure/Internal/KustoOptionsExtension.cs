@@ -208,22 +208,11 @@ public sealed class KustoOptionsExtension : RelationalOptionsExtension
             $"Kusto(Cluster={_extension.ClusterUrl ?? "null"},Db={_extension.Database ?? "null"},Auth={_extension.AuthenticationStrategy}) ";
 
         public override int GetServiceProviderHashCode()
-            => HashCode.Combine(
-                HashCode.Combine(
-                    _extension.ClusterUrl,
-                    _extension.Database,
-                    _extension.AuthenticationStrategy,
-                    _extension.ManagedIdentityClientId,
-                    _extension.ApplicationClientId,
-                    _extension.ApplicationTenantId,
-                    _extension.ApplicationClientSecret,
-                    _extension.Credential?.GetType()),
-                _extension.TreatNullAsEmpty);
+            => _extension.TreatNullAsEmpty.GetHashCode();
 
         public override bool ShouldUseSameServiceProvider(DbContextOptionsExtensionInfo other)
-        {
-            return other is ExtensionInfo;
-        }
+            => other is ExtensionInfo otherInfo
+               && otherInfo._extension.TreatNullAsEmpty == _extension.TreatNullAsEmpty;
 
         public override void PopulateDebugInfo(IDictionary<string, string> debugInfo)
         {

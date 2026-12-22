@@ -1,8 +1,10 @@
 using System;
+using System.Linq;
 using Azure.Identity;
 using EFCore.Kusto.Extensions;
 using EFCore.Kusto.Infrastructure.Internal;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -139,6 +141,32 @@ public class KustoOptionsExtensionTests
 
         Assert.Throws<ArgumentOutOfRangeException>(
             () => builder.UseKusto(Cluster, Database, kusto => kusto.UseMaxUpdateCommandLength(length)));
+    }
+
+    [Fact]
+    public void Contexts_for_different_databases_share_one_internal_service_provider_and_keep_their_own_database()
+    {
+        var databases = Enumerable.Range(1, 25).Select(feed => $"Feed{feed}").ToList();
+
+        var providers = databases.Select(database =>
+        {
+            using var context = new TestContext(new DbContextOptionsBuilder<TestContext>().UseKusto(Cluster, database).Options);
+            Assert.Equal(database, context.Database.GetDbConnection().Database);
+            return context.GetService<IDatabaseProvider>();
+        }).ToList();
+
+        Assert.All(providers, provider => Assert.Same(providers[0], provider));
+    }
+
+    [Fact]
+    public void Contexts_with_different_TreatNullAsEmpty_use_separate_internal_service_providers()
+    {
+        using var defaultContext = new TestContext(new DbContextOptionsBuilder<TestContext>()
+            .UseKusto(Cluster, Database).Options);
+        using var nullAsEmptyContext = new TestContext(new DbContextOptionsBuilder<TestContext>()
+            .UseKusto(Cluster, Database, kusto => kusto.UseIsEmptyForStringIsNull()).Options);
+
+        Assert.NotSame(defaultContext.GetService<IDatabaseProvider>(), nullAsEmptyContext.GetService<IDatabaseProvider>());
     }
 
     private sealed class TestContext : DbContext
