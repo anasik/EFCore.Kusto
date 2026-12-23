@@ -132,8 +132,13 @@ public class KustoModificationCommandBatch(
 
     private static string ChangedValue(IColumnModification column)
         => IsString(column)
-            ? MarkAsText(KustoLiteral.Format(column.Value, column.ColumnType))
+            ? MarkAsText(KustoLiteral.Format(ProviderValue(column), column.ColumnType))
             : DynamicValue(column.Value, column.ColumnType);
+
+    private static object? ProviderValue(IColumnModification column)
+        => column.Value is not null && column.TypeMapping?.Converter is { } converter
+            ? converter.ConvertToProvider(column.Value)
+            : column.Value;
 
     private static string MarkAsText(string stringLiteral)
         => $"\"{TextMarker}{stringLiteral[1..]}";

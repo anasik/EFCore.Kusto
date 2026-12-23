@@ -114,6 +114,23 @@ public class KustoUpdateBatchTests
     }
 
     [Fact]
+    public void Changed_values_stored_as_text_are_sent_as_their_converted_text()
+    {
+        var capture = new CaptureAndSuppress();
+        using var context = new TestContext(capture, null);
+        var reference = new ExternalReference { Id = "K0001", ExternalId = Guid.Empty, State = ReferenceState.Active };
+        context.Attach(reference);
+        reference.ExternalId = Guid.Parse("6496285d-c352-474a-92cd-f6a1edc062fc");
+        reference.State = ReferenceState.Closed;
+
+        context.SaveChanges();
+
+        var command = Assert.Single(capture.Commands);
+        Assert.Contains("\"ExternalId\": \"'6496285d-c352-474a-92cd-f6a1edc062fc\"", command);
+        Assert.Contains("\"State\": \"'Closed\"", command);
+    }
+
+    [Fact]
     public void Inserted_dates_are_sent_as_plain_date_strings()
     {
         var capture = new CaptureAndSuppress();
@@ -218,6 +235,15 @@ public class KustoUpdateBatchTests
         public int Rooms { get; set; }
     }
 
+    private enum ReferenceState { Active, Closed }
+
+    private sealed class ExternalReference
+    {
+        public string Id { get; set; } = "";
+        public Guid ExternalId { get; set; }
+        public ReferenceState State { get; set; }
+    }
+
     private sealed class TestContext(DbCommandInterceptor interceptor, int? maxUpdateCommandLength) : DbContext
     {
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
@@ -233,6 +259,12 @@ public class KustoUpdateBatchTests
         {
             modelBuilder.Entity<Item>(e => e.ToTable("Items").HasKey(x => x.Id));
             modelBuilder.Entity<Listing>(e => e.ToTable("Listings").HasKey(x => x.Id));
+            modelBuilder.Entity<ExternalReference>(e =>
+            {
+                e.ToTable("ExternalReferences").HasKey(x => x.Id);
+                e.Property(x => x.ExternalId).HasConversion<string>();
+                e.Property(x => x.State).HasConversion<string>();
+            });
         }
     }
 }
