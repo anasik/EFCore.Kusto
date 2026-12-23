@@ -42,6 +42,7 @@ public static class QueryCorpus
         var city = "Karachi";
         var ids = new long[] { 2, 3, 5, 8 };
         var since = new DateTime(2025, 1, 15, 0, 0, 0, DateTimeKind.Utc);
+        var shippedAfter = new DateOnly(2025, 1, 20);
         var top = 2;
         var skip = 3;
         var term = "o";
@@ -63,9 +64,11 @@ public static class QueryCorpus
             Q("where_in_list", s => s.Customers.Where(c => ids.Contains(c.Id)).OrderBy(c => c.Id).Select(c => c.Id)),
             Q("where_not_in_list", s => s.Customers.Where(c => !ids.Contains(c.Id)).OrderBy(c => c.Id).Select(c => c.Id)),
             Q("where_datetime", s => s.Orders.Where(o => o.CreatedAt >= since).OrderBy(o => o.Id).Select(o => o.Id)),
+            Q("where_datetime_constant", s => s.Orders.Where(o => o.CreatedAt >= new DateTime(2025, 1, 15, 0, 0, 0, DateTimeKind.Utc)).OrderBy(o => o.Id).Select(o => o.Id)),
+            Q("where_dateonly", s => s.Orders.Where(o => o.ShippedOn > shippedAfter).OrderBy(o => o.Id).Select(o => o.Id)),
+            Q("where_dateonly_constant", s => s.Orders.Where(o => o.ShippedOn > new DateOnly(2025, 1, 20)).OrderBy(o => o.Id).Select(o => o.Id)),
             Q("where_decimal", s => s.Orders.Where(o => o.Total > 25.5m).OrderBy(o => o.Id).Select(o => o.Id)),
-            Q("where_guid", s => s.Products.Where(p => p.Ref == new Guid(4, 0, 0, new byte[8])).Select(p => p.Id),
-                knownIssue: "#13 Guid constant written as a raw literal instead of guid(...)"),
+            Q("where_guid", s => s.Products.Where(p => p.Ref == new Guid(4, 0, 0, new byte[8])).Select(p => p.Id)),
             Q("where_string_contains", s => s.Orders.Where(o => o.Name.Contains("10")).OrderBy(o => o.Id).Select(o => o.Id)),
             Q("where_string_starts_ends", s => s.Orders.Where(o => o.Code.StartsWith("O") && o.Code.EndsWith("1")).OrderBy(o => o.Id).Select(o => o.Id)),
             Q("where_case_sensitive_equals", s => s.Orders.Where(o => o.Status == "open").OrderBy(o => o.Id).Select(o => o.Id)),

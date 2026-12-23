@@ -74,6 +74,7 @@ public sealed class SeedData : IShop
                     Discount = k % 3 == 0 ? null : 0.05 * k,
                     Priority = k % 2 == 0 ? k : null,
                     CreatedAt = customer.CreatedAt.AddDays(k + 1),
+                    ShippedOn = k % 2 == 0 ? DateOnly.FromDateTime(customer.CreatedAt.AddDays(k + 3)) : null,
                 };
                 customer.Orders.Add(order);
                 data.OrderList.Add(order);

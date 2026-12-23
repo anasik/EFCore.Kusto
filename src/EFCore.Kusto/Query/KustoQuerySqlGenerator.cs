@@ -1027,24 +1027,18 @@ public sealed class KustoQuerySqlGenerator(QuerySqlGeneratorDependencies deps, b
     // ============================================================
     protected override Expression VisitSqlConstant(SqlConstantExpression c)
     {
-        if (c.Value == null)
+        switch (c.Value)
         {
-            AppendNullLiteral(c.Type);
-            return c;
-        }
-
-        switch (Type.GetTypeCode(c.Value.GetType()))
-        {
-            case TypeCode.String:
-                Sql.Append(KustoLiteral.Format(c.Value, "string"));
+            case null:
+                AppendNullLiteral(c.Type);
                 break;
 
-            case TypeCode.Boolean:
-                Sql.Append((bool)c.Value ? "true" : "false");
+            case sbyte or byte or short or ushort or int or uint or long or ulong or float or double or decimal:
+                Sql.Append(Convert.ToString(c.Value, CultureInfo.InvariantCulture));
                 break;
 
             default:
-                Sql.Append(Convert.ToString(c.Value, CultureInfo.InvariantCulture));
+                Sql.Append(KustoLiteral.Format(c.Value, null));
                 break;
         }
 
