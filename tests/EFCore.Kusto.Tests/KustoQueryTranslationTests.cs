@@ -55,6 +55,18 @@ public class KustoQueryTranslationTests
 
 
     [Fact]
+    public void ToQueryString_writes_an_inline_constant_as_its_converted_column_value()
+    {
+        using var context = CreateContext();
+
+        var kql = context.ExternalReferences
+            .Where(reference => reference.ExternalId == new Guid("6496285d-c352-474a-92cd-f6a1edc062fc"))
+            .ToQueryString();
+
+        Assert.Contains("where ExternalId == \"6496285d-c352-474a-92cd-f6a1edc062fc\"", kql);
+    }
+
+    [Fact]
     public void ToQueryString_emits_typed_null_for_ternary_null_branch()
     {
         // KQL has no bare `null` keyword — every null literal is typed (int(null), datetime(null),
@@ -265,6 +277,7 @@ public class KustoQueryTranslationTests
 
         public DbSet<LogRecord> Logs => Set<LogRecord>();
         public DbSet<Tag> Tags => Set<Tag>();
+        public DbSet<ExternalReference> ExternalReferences => Set<ExternalReference>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -285,6 +298,13 @@ public class KustoQueryTranslationTests
             {
                 builder.ToTable("Tags");
                 builder.HasKey(x => x.Id);
+            });
+
+            modelBuilder.Entity<ExternalReference>(builder =>
+            {
+                builder.ToTable("ExternalReferences");
+                builder.HasKey(x => x.Id);
+                builder.Property(x => x.ExternalId).HasConversion<string>();
             });
         }
     }
@@ -307,5 +327,11 @@ public class KustoQueryTranslationTests
         public int Id { get; set; }
         public int LogId { get; set; }
         public string Name { get; set; } = string.Empty;
+    }
+
+    private sealed class ExternalReference
+    {
+        public int Id { get; set; }
+        public Guid ExternalId { get; set; }
     }
 }

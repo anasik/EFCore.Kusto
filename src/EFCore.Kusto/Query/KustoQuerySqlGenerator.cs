@@ -1027,23 +1027,29 @@ public sealed class KustoQuerySqlGenerator(QuerySqlGeneratorDependencies deps, b
     // ============================================================
     protected override Expression VisitSqlConstant(SqlConstantExpression c)
     {
-        switch (c.Value)
+        var value = ProviderValue(c);
+        switch (value)
         {
             case null:
                 AppendNullLiteral(c.Type);
                 break;
 
             case sbyte or byte or short or ushort or int or uint or long or ulong or float or double or decimal:
-                Sql.Append(Convert.ToString(c.Value, CultureInfo.InvariantCulture));
+                Sql.Append(Convert.ToString(value, CultureInfo.InvariantCulture));
                 break;
 
             default:
-                Sql.Append(KustoLiteral.Format(c.Value, null));
+                Sql.Append(KustoLiteral.Format(value, null));
                 break;
         }
 
         return c;
     }
+
+    private static object? ProviderValue(SqlConstantExpression constant)
+        => constant.TypeMapping?.Converter is { } converter && converter.ModelClrType.IsInstanceOfType(constant.Value)
+            ? converter.ConvertToProvider(constant.Value)
+            : constant.Value;
 
     /// <summary>
     /// Appends the KQL null literal for <paramref name="clrType"/>. KQL has no bare <c>null</c>
