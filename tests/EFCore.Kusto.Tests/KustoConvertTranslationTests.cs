@@ -128,7 +128,7 @@ public class KustoConvertTranslationTests
         var q = ctx.Rows.GroupBy(r => 1).Select(g => new { T = g.Sum(r => (decimal)r.I) });
 
         Assert.Equal(
-            "(\nRows\n| project I = I, Key = 1\n)\n| summarize T = sum(todecimal(I)) by Key\n| project T", Kql(q));
+            "(\nRows\n| project I = I, Key = int(1)\n)\n| summarize T = sum(todecimal(I)) by Key\n| project T", Kql(q));
     }
 
     [Fact]

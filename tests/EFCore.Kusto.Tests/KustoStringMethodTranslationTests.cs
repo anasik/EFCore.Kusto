@@ -166,10 +166,10 @@ public class KustoStringMethodTranslationTests
             // Substring: 0-based in both C# and Kusto.
             ["substring_start"] = (
                 c => c.Properties.Where(p => p.AssociationName.Substring(3) == "MS"),
-                Where("substring(AssociationName, 3) == \"MS\"")),
+                Where("substring(AssociationName, int(3)) == \"MS\"")),
             ["substring_start_length"] = (
                 c => c.Properties.Where(p => p.AssociationName.Substring(0, 1) == "C"),
-                Where("substring(AssociationName, 0, 1) == \"C\"")),
+                Where("substring(AssociationName, int(0), int(1)) == \"C\"")),
             ["substring_variable_start"] = (
                 c => c.Properties.Where(p => p.AssociationName.Substring(start) == "MS"),
                 "-- start='3'\n" + Where("substring(AssociationName, start) == \"MS\"")),
@@ -177,21 +177,21 @@ public class KustoStringMethodTranslationTests
             // IndexOf: 0-based, -1 when absent, in both.
             ["indexof_constant"] = (
                 c => c.Properties.Where(p => p.AssociationName.IndexOf("@") > 0),
-                Where("indexof(AssociationName, \"@\") > 0")),
+                Where("indexof(AssociationName, \"@\") > int(0)")),
             ["indexof_variable"] = (
                 c => c.Properties.Where(p => p.AssociationName.IndexOf(term) >= 0),
-                "-- term='cams'\n" + Where("indexof(AssociationName, term) >= 0")),
+                "-- term='cams'\n" + Where("indexof(AssociationName, term) >= int(0)")),
 
             // Length (a property, translated by KustoStringMemberTranslator).
             ["length_greater_than"] = (
                 c => c.Properties.Where(p => p.AssociationName.Length > 10),
-                Where("strlen(AssociationName) > 10")),
+                Where("strlen(AssociationName) > int(10)")),
             ["length_equals_zero"] = (
                 c => c.Properties.Where(p => p.AssociationName.Length == 0),
-                Where("strlen(AssociationName) == 0")),
+                Where("strlen(AssociationName) == int(0)")),
             ["length_of_nullable_column"] = (
                 c => c.Properties.Where(p => p.Note!.Length > 3),
-                Where("strlen(Note) > 3")),
+                Where("strlen(Note) > int(3)")),
             ["orderby_length_descending"] = (
                 c => c.Properties.OrderByDescending(p => p.AssociationName.Length),
                 OrderBy("strlen(AssociationName) desc")),

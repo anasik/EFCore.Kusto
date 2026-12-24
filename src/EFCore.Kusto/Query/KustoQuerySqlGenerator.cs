@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Linq.Expressions;
 using EFCore.Kusto.Query.Internal;
 using EFCore.Kusto.Storage;
@@ -1027,22 +1026,7 @@ public sealed class KustoQuerySqlGenerator(QuerySqlGeneratorDependencies deps, b
     // ============================================================
     protected override Expression VisitSqlConstant(SqlConstantExpression c)
     {
-        var value = ProviderValue(c);
-        switch (value)
-        {
-            case null:
-                AppendNullLiteral(c.Type);
-                break;
-
-            case sbyte or byte or short or ushort or int or uint or long or ulong or float or double or decimal:
-                Sql.Append(Convert.ToString(value, CultureInfo.InvariantCulture));
-                break;
-
-            default:
-                Sql.Append(KustoLiteral.Format(value, null));
-                break;
-        }
-
+        Sql.Append(KustoLiteral.Format(ProviderValue(c), KqlTypeName(Nullable.GetUnderlyingType(c.Type) ?? c.Type)));
         return c;
     }
 

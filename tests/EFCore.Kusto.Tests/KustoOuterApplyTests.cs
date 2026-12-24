@@ -433,7 +433,7 @@ public class KustoOuterApplyTests
             })
             .ToQueryString();
 
-        Assert.Contains("| join kind=rightsemi (\nMedia\n| where Order < 10\n) on ", kql);
+        Assert.Contains("| join kind=rightsemi (\nMedia\n| where Order < int(10)\n) on ", kql);
         Assert.Contains("(order by Order desc, MediaKey asc | take ", kql);
         Assert.DoesNotContain("(top ", kql);
     }
@@ -541,7 +541,7 @@ public class KustoOuterApplyTests
         Assert.Contains("| join kind=rightsemi (\nMedia\n) on $left.ListingKey == $right.ResourceRecordKey\n", kql);
         Assert.Matches(
             @"\| partition hint\.strategy=native by ResourceRecordKey \(order by MediaKey asc \| extend row = row_number\(\) " +
-            @"\| where \w+ < row and row <= \([^)]*\) \| project-away row\)",
+            @"\| where int\(1\) < row and row <= \(int\(1\) \+ \w+\) \| project-away row\)",
             kql);
         Assert.DoesNotContain("serialize", kql);
     }
@@ -591,7 +591,7 @@ public class KustoOuterApplyTests
             "row = row_number(1, isnull(prev(ResourceRecordKey)) != isnull(ResourceRecordKey) or " +
             "(isnotnull(ResourceRecordKey) and prev(ResourceRecordKey) != ResourceRecordKey))",
             kql);
-        Assert.Contains("| where row <= 2", kql);
+        Assert.Contains("| where row <= int(2)", kql);
         Assert.DoesNotContain("row_number(0)", kql);
         Assert.DoesNotContain("serialize", kql);
     }
