@@ -131,7 +131,7 @@ public class KustoModificationCommandBatch(
     private static string DynamicValue(IColumnModification column)
     {
         if (column.ColumnType == "string")
-            return KustoLiteral.Format($"'{column.TypeMapping?.Converter?.ConvertToProvider(column.Value) ?? column.Value}", "string");
+            return $"\"'{KustoLiteral.Format(column.TypeMapping?.Converter?.ConvertToProvider(column.Value) ?? column.Value, "string")[1..]}";
         var literal = KustoLiteral.Format(column.Value, column.ColumnType);
         if (literal.EndsWith("(null)"))
             return literal is "long(null)" or "real(null)" or "dynamic(null)" ? literal : "null";

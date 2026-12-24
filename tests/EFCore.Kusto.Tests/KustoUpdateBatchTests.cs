@@ -122,12 +122,14 @@ public class KustoUpdateBatchTests
         context.Attach(reference);
         reference.ExternalId = Guid.Parse("6496285d-c352-474a-92cd-f6a1edc062fc");
         reference.State = ReferenceState.Closed;
+        reference.Payload = [1, 2, 3];
 
         context.SaveChanges();
 
         var command = Assert.Single(capture.Commands);
         Assert.Contains("\"ExternalId\": \"'6496285d-c352-474a-92cd-f6a1edc062fc\"", command);
         Assert.Contains("\"State\": \"'Closed\"", command);
+        Assert.Contains("\"Payload\": \"'AQID\"", command);
     }
 
     [Fact]
@@ -242,6 +244,7 @@ public class KustoUpdateBatchTests
         public string Id { get; set; } = "";
         public Guid ExternalId { get; set; }
         public ReferenceState State { get; set; }
+        public byte[]? Payload { get; set; }
     }
 
     private sealed class TestContext(DbCommandInterceptor interceptor, int? maxUpdateCommandLength) : DbContext
