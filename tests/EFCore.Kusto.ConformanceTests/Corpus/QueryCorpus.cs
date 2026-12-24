@@ -86,8 +86,7 @@ public static class QueryCorpus
             // Projection
             Q("select_arithmetic", s => s.OrderLines.OrderBy(l => l.Id).Select(l => new { l.Id, Amount = l.Price * l.Quantity, Double = l.Quantity * 2 })),
             Q("select_conditional", s => s.Customers.OrderBy(c => c.Id).Select(c => new { c.Id, Level = c.Tier > 1 ? "gold" : "standard" })),
-            Q("select_coalesce", s => s.Orders.OrderBy(o => o.Id).Select(o => new { o.Id, D = o.Discount ?? 0.0 }),
-                knownIssue: "#14 ?? on a double: a whole-number double is written as an integer, so Kusto rejects coalesce(real, long)"),
+            Q("select_coalesce", s => s.Orders.OrderBy(o => o.Id).Select(o => new { o.Id, D = o.Discount ?? 0.0 })),
             Q("select_string_concat", s => s.Customers.OrderBy(c => c.Id).Select(c => new { c.Id, Label = c.Code + "-" + c.Name })),
             Q("select_date_part", s => s.Orders.OrderBy(o => o.Id).Select(o => new { o.Id, o.CreatedAt.Year, o.CreatedAt.Month, o.CreatedAt.Day })),
 
