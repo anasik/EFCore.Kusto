@@ -29,6 +29,7 @@ public sealed class Order
     public double? Discount { get; set; }
     public int? Priority { get; set; }
     public DateTime CreatedAt { get; set; }
+    public DateOnly? ShippedOn { get; set; }
     public Customer? Customer { get; set; }
     public List<OrderLine> Lines { get; set; } = new();
 }

@@ -271,7 +271,7 @@ public class KustoGroupByTests
 
         const string expected =
             "Sale\n" +
-            "| where Amount > 100\n" +
+            "| where Amount > decimal(100)\n" +
             "| summarize Total = sum(Amount) by Region\n" +
             "| project Region = Region, Total";
 
@@ -384,7 +384,7 @@ public class KustoGroupByTests
 
         const string expected =
             "Sale\n" +
-            "| where Amount > 100\n" +
+            "| where Amount > decimal(100)\n" +
             "| summarize Total = sum(Amount), N = count() by Region, Quarter\n" +
             "| project Region = Region, Quarter = Quarter, Total, N\n" +
             "| take 20";
@@ -585,7 +585,7 @@ public class KustoGroupByTests
 
         const string expected =
             "Sale\n" +
-            "| summarize N = countif(Amount > 100) by Region\n" +
+            "| summarize N = countif(Amount > decimal(100)) by Region\n" +
             "| project Region = Region, N";
 
         Assert.Equal(expected, InlineParameters(query.ToQueryString()));
@@ -602,7 +602,7 @@ public class KustoGroupByTests
 
         const string expected =
             "Sale\n" +
-            "| summarize N = countif(Amount > 100) by Region\n" +
+            "| summarize N = countif(Amount > decimal(100)) by Region\n" +
             "| project Region = Region, N";
 
         Assert.Equal(expected, InlineParameters(query.ToQueryString()));
@@ -675,7 +675,7 @@ public class KustoGroupByTests
 
         const string expected =
             "Sale\n" +
-            "| summarize Total = sum(iif(Amount > 100, Amount, 0)) by Region\n" +
+            "| summarize Total = sum(iif(Amount > decimal(100), Amount, decimal(0))) by Region\n" +
             "| project Region = Region, Total";
 
         Assert.Equal(expected, InlineParameters(query.ToQueryString()));
@@ -699,7 +699,7 @@ public class KustoGroupByTests
 
         const string expected =
             "Sale\n" +
-            "| summarize Top = max(case(Amount > 1000, Amount, Amount > 100, Amount / 2, 0)) by Region\n" +
+            "| summarize Top = max(case(Amount > decimal(1000), Amount, Amount > decimal(100), Amount / decimal(2), decimal(0))) by Region\n" +
             "| project Region = Region, Top";
 
         Assert.Equal(expected, InlineParameters(query.ToQueryString()));
@@ -715,7 +715,7 @@ public class KustoGroupByTests
 
         const string expected =
             "Sale\n" +
-            "| project Region = Region, Tag = iif(Amount > 100, \"big\", \"small\")";
+            "| project Region = Region, Tag = iif(Amount > decimal(100), \"big\", \"small\")";
 
         Assert.Equal(expected, InlineParameters(query.ToQueryString()));
     }
@@ -760,7 +760,7 @@ public class KustoGroupByTests
 
         Assert.Throws<CommandTextProbe.Signal>(() => ctx.Sale.Count(s => s.Amount > 100m));
 
-        Assert.Equal("Sale\n| where Amount > 100\n| count", probe.CommandText);
+        Assert.Equal("Sale\n| where Amount > decimal(100)\n| count", probe.CommandText);
     }
 
     [Fact]

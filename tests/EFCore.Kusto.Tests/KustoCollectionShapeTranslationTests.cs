@@ -25,7 +25,7 @@ public class KustoCollectionShapeTranslationTests
             .Where(p => EF.Property<List<string>>(p, "AccessibilityFeatures").AsQueryable().Contains("Levered Handles"))
             .ToQueryString();
 
-        Assert.Contains("array_index_of(parse_json(AccessibilityFeatures), \"Levered Handles\") <> -1", kql);
+        Assert.Contains("array_index_of(parse_json(AccessibilityFeatures), \"Levered Handles\") <> int(-1)", kql);
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public class KustoCollectionShapeTranslationTests
             .Where(p => EF.Property<List<string>>(p, "AccessibilityFeatures").AsQueryable().Any())
             .ToQueryString();
 
-        Assert.Contains("| where array_length(parse_json(AccessibilityFeatures)) > 0", kql);
+        Assert.Contains("| where array_length(parse_json(AccessibilityFeatures)) > int(0)", kql);
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public class KustoCollectionShapeTranslationTests
             .Where(p => EF.Property<List<string>>(p, "AccessibilityFeatures").AsQueryable().Any(a => a == "Levered Handles"))
             .ToQueryString();
 
-        Assert.Contains("array_index_of(parse_json(AccessibilityFeatures), \"Levered Handles\") <> -1", kql);
+        Assert.Contains("array_index_of(parse_json(AccessibilityFeatures), \"Levered Handles\") <> int(-1)", kql);
         Assert.DoesNotContain("array_length", kql);
     }
 
@@ -73,7 +73,7 @@ public class KustoCollectionShapeTranslationTests
             .Where(p => EF.Property<List<string>>(p, "AccessibilityFeatures").AsQueryable().All(a => a != "Levered Handles"))
             .ToQueryString();
 
-        Assert.Contains("array_index_of(parse_json(AccessibilityFeatures), \"Levered Handles\") == -1", kql);
+        Assert.Contains("array_index_of(parse_json(AccessibilityFeatures), \"Levered Handles\") == int(-1)", kql);
         Assert.DoesNotContain("array_length", kql);
     }
 
@@ -85,7 +85,7 @@ public class KustoCollectionShapeTranslationTests
             .Where(p => EF.Property<List<string>>(p, "AccessibilityFeatures").AsQueryable().Any(a => a != "Levered Handles"))
             .ToQueryString();
 
-        Assert.Contains("array_length(set_difference(parse_json(AccessibilityFeatures), pack_array(\"Levered Handles\"))) > 0", kql);
+        Assert.Contains("array_length(set_difference(parse_json(AccessibilityFeatures), pack_array(\"Levered Handles\"))) > int(0)", kql);
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public class KustoCollectionShapeTranslationTests
             .Where(p => EF.Property<List<string>>(p, "AccessibilityFeatures").AsQueryable().All(a => a == "Levered Handles"))
             .ToQueryString();
 
-        Assert.Contains("array_length(set_difference(parse_json(AccessibilityFeatures), pack_array(\"Levered Handles\"))) == 0", kql);
+        Assert.Contains("array_length(set_difference(parse_json(AccessibilityFeatures), pack_array(\"Levered Handles\"))) == int(0)", kql);
     }
 
     [Fact]
@@ -148,8 +148,8 @@ public class KustoCollectionShapeTranslationTests
                 .Any(a => a == "Levered Handles" || a != "Ramp"))
             .ToQueryString();
 
-        Assert.Contains("array_index_of(parse_json(AccessibilityFeatures), \"Levered Handles\") <> -1", kql);
-        Assert.Contains("array_length(set_difference(parse_json(AccessibilityFeatures), pack_array(\"Ramp\"))) > 0", kql);
+        Assert.Contains("array_index_of(parse_json(AccessibilityFeatures), \"Levered Handles\") <> int(-1)", kql);
+        Assert.Contains("array_length(set_difference(parse_json(AccessibilityFeatures), pack_array(\"Ramp\"))) > int(0)", kql);
     }
 
     [Fact]
@@ -161,8 +161,8 @@ public class KustoCollectionShapeTranslationTests
                 .All(a => a != "Levered Handles" && a == "Ramp"))
             .ToQueryString();
 
-        Assert.Contains("array_index_of(parse_json(AccessibilityFeatures), \"Levered Handles\") == -1", kql);
-        Assert.Contains("array_length(set_difference(parse_json(AccessibilityFeatures), pack_array(\"Ramp\"))) == 0", kql);
+        Assert.Contains("array_index_of(parse_json(AccessibilityFeatures), \"Levered Handles\") == int(-1)", kql);
+        Assert.Contains("array_length(set_difference(parse_json(AccessibilityFeatures), pack_array(\"Ramp\"))) == int(0)", kql);
     }
 
     private static PropertyTestContext CreateContext()

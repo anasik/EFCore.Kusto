@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Linq.Expressions;
 using EFCore.Kusto.Query.Internal;
 using EFCore.Kusto.Storage;
@@ -1027,29 +1026,14 @@ public sealed class KustoQuerySqlGenerator(QuerySqlGeneratorDependencies deps, b
     // ============================================================
     protected override Expression VisitSqlConstant(SqlConstantExpression c)
     {
-        if (c.Value == null)
-        {
-            AppendNullLiteral(c.Type);
-            return c;
-        }
-
-        switch (Type.GetTypeCode(c.Value.GetType()))
-        {
-            case TypeCode.String:
-                Sql.Append(KustoLiteral.Format(c.Value, "string"));
-                break;
-
-            case TypeCode.Boolean:
-                Sql.Append((bool)c.Value ? "true" : "false");
-                break;
-
-            default:
-                Sql.Append(Convert.ToString(c.Value, CultureInfo.InvariantCulture));
-                break;
-        }
-
+        Sql.Append(KustoLiteral.Format(ProviderValue(c), KqlTypeName(Nullable.GetUnderlyingType(c.Type) ?? c.Type)));
         return c;
     }
+
+    private static object? ProviderValue(SqlConstantExpression constant)
+        => constant.TypeMapping?.Converter is { } converter && converter.ModelClrType.IsInstanceOfType(constant.Value)
+            ? converter.ConvertToProvider(constant.Value)
+            : constant.Value;
 
     /// <summary>
     /// Appends the KQL null literal for <paramref name="clrType"/>. KQL has no bare <c>null</c>

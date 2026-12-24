@@ -50,7 +50,7 @@ public class KustoODataAggregateShapeTests
             .Select(g => new Wrapper { C = new Container { Name = "S", Value = g.Sum(p => p.ClosePrice) } });
 
         Assert.Equal(
-            "(\nProperty\n| project ClosePrice = ClosePrice, Key = 1\n)\n" +
+            "(\nProperty\n| project ClosePrice = ClosePrice, Key = int(1)\n)\n" +
             "| summarize Value = sum(ClosePrice) by Key\n" +
             "| project Name = \"S\", Value",
             Normalize(query.ToQueryString()));
@@ -64,7 +64,7 @@ public class KustoODataAggregateShapeTests
             .Select(g => new Wrapper { C = new Container { Name = "A", Value = g.Average(p => p.ClosePrice) } });
 
         Assert.Equal(
-            "(\nProperty\n| project ClosePrice = ClosePrice, Key = 1\n)\n" +
+            "(\nProperty\n| project ClosePrice = ClosePrice, Key = int(1)\n)\n" +
             "| summarize Value = avg(ClosePrice) by Key\n" +
             "| project Name = \"A\", Value",
             Normalize(query.ToQueryString()));
@@ -88,7 +88,7 @@ public class KustoODataAggregateShapeTests
         });
 
         Assert.Equal(
-            "(\nProperty\n| project ClosePrice = ClosePrice, Key = 1\n)\n" +
+            "(\nProperty\n| project ClosePrice = ClosePrice, Key = int(1)\n)\n" +
             "| summarize Value = sum(ClosePrice), Value_1 = count(), Value_2 = avg(ClosePrice) by Key\n" +
             "| project Name = \"S\", Value, Name_1 = \"N\", Value_1, Name_2 = \"A\", Value_2",
             Normalize(query.ToQueryString()));
