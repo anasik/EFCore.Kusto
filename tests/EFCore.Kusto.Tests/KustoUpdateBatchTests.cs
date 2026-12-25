@@ -92,6 +92,63 @@ public class KustoUpdateBatchTests
         Assert.Contains("\"OffMarketDate\": null", command);
     }
 
+    [Theory]
+    [InlineData("6496285D-C352-474A-92CD-F6A1EDC062FC")]
+    [InlineData("2026-12-22")]
+    public void Changed_text_is_marked_so_kusto_keeps_guid_and_date_lookalikes_as_written(string text)
+    {
+        var capture = new CaptureAndSuppress();
+        using var context = new TestContext(capture, null);
+        var item = new Item { Id = "K0001", Name = "Original", Note = "Original" };
+        context.Attach(item);
+        item.Name = text;
+        item.Note = null;
+        item.Quantity = 2;
+
+        context.SaveChanges();
+
+        var command = Assert.Single(capture.Commands);
+        Assert.Contains($"\"Name\": \"'{text}\"", command);
+        Assert.Contains("\"Note\": \"'\"", command);
+        Assert.Contains("\"Quantity\": 2", command);
+        Assert.Contains("Name = iff(bag_has_key(changes, 'Name'), substring(tostring(changes['Name']), 1), Name)", command);
+        Assert.Contains("Quantity = iff(bag_has_key(changes, 'Quantity'), changes['Quantity'], Quantity)", command);
+    }
+
+    [Fact]
+    public void Changed_values_stored_as_text_are_sent_as_their_converted_text()
+    {
+        var capture = new CaptureAndSuppress();
+        using var context = new TestContext(capture, null);
+        var reference = new ExternalReference { Id = "K0001", ExternalId = Guid.Empty, State = ReferenceState.Active };
+        context.Attach(reference);
+        reference.ExternalId = Guid.Parse("6496285d-c352-474a-92cd-f6a1edc062fc");
+        reference.State = ReferenceState.Closed;
+        reference.Payload = [1, 2, 3];
+
+        context.SaveChanges();
+
+        var command = Assert.Single(capture.Commands);
+        Assert.Contains("\"ExternalId\": \"'6496285d-c352-474a-92cd-f6a1edc062fc\"", command);
+        Assert.Contains("\"State\": \"'Closed\"", command);
+        Assert.Contains("\"Payload\": \"'AQID\"", command);
+    }
+
+    [Fact]
+    public void Changed_text_preserves_null_returned_by_value_converter()
+    {
+        var capture = new CaptureAndSuppress();
+        using var context = new TestContext(capture, null);
+        var item = new Item { Id = "K0001", Note = "Original" };
+        context.Attach(item);
+        item.Note = "CLEAR";
+
+        context.SaveChanges();
+
+        var command = Assert.Single(capture.Commands);
+        Assert.Contains("\"Note\": \"'\"", command);
+    }
+
     [Fact]
     public void Inserted_dates_are_sent_as_plain_date_strings()
     {
@@ -197,6 +254,16 @@ public class KustoUpdateBatchTests
         public int Rooms { get; set; }
     }
 
+    private enum ReferenceState { Active, Closed }
+
+    private sealed class ExternalReference
+    {
+        public string Id { get; set; } = "";
+        public Guid ExternalId { get; set; }
+        public ReferenceState State { get; set; }
+        public byte[]? Payload { get; set; }
+    }
+
     private sealed class TestContext(DbCommandInterceptor interceptor, int? maxUpdateCommandLength) : DbContext
     {
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
@@ -210,8 +277,18 @@ public class KustoUpdateBatchTests
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            modelBuilder.Entity<Item>(e => e.ToTable("Items").HasKey(x => x.Id));
+            modelBuilder.Entity<Item>(e =>
+            {
+                e.ToTable("Items").HasKey(x => x.Id);
+                e.Property(x => x.Note).HasConversion<string?>(v => v == "CLEAR" ? null : v, v => v);
+            });
             modelBuilder.Entity<Listing>(e => e.ToTable("Listings").HasKey(x => x.Id));
+            modelBuilder.Entity<ExternalReference>(e =>
+            {
+                e.ToTable("ExternalReferences").HasKey(x => x.Id);
+                e.Property(x => x.ExternalId).HasConversion<string>();
+                e.Property(x => x.State).HasConversion<string>();
+            });
         }
     }
 }

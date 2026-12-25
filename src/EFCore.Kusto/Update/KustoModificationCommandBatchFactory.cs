@@ -72,7 +72,6 @@ public class KustoModificationCommandBatch(
         var predicate = KustoUpdateSqlGenerator.BuildPredicate(command);
         var newColumns = command.ColumnModifications
             .Where(c => c.IsWrite && !_columns.Contains(c.ColumnName))
-            .Select(c => c.ColumnName)
             .ToList();
         var assignments = newColumns.Select(AssignChangedColumn).ToList();
 
@@ -89,7 +88,7 @@ public class KustoModificationCommandBatch(
             Append(_assignments, AssignmentSeparator, assignment);
         }
 
-        _columns.UnionWith(newColumns);
+        _columns.UnionWith(newColumns.Select(c => c.ColumnName));
         return true;
     }
 
@@ -127,11 +126,18 @@ public class KustoModificationCommandBatch(
         => string.Join(", ", KeyColumns(command)
             .Select(c => KustoLiteral.Format(c.Value ?? c.OriginalValue, c.ColumnType))
             .Append($"dynamic({{{string.Join(", ", command.ColumnModifications.Where(c => c.IsWrite)
-                .Select(c => $"{KustoLiteral.Format(c.ColumnName, "string")}: {DynamicValue(c.Value, c.ColumnType)}"))}}})"));
+                .Select(c => $"{KustoLiteral.Format(c.ColumnName, "string")}: {DynamicValue(c)}"))}}})"));
 
-    private static string DynamicValue(object? value, string? columnType)
+    private static string DynamicValue(IColumnModification column)
     {
-        var literal = KustoLiteral.Format(value, columnType);
+        if (column.ColumnType == "string")
+        {
+            var converter = column.TypeMapping?.Converter;
+            var value = converter is null ? column.Value : converter.ConvertToProvider(column.Value);
+            // Prevent dynamic literals from inferring GUID/date types; strip the marker in AssignChangedColumn.
+            return $"\"'{KustoLiteral.Format(value, "string")[1..]}";
+        }
+        var literal = KustoLiteral.Format(column.Value, column.ColumnType);
         if (literal.EndsWith("(null)"))
             return literal is "long(null)" or "real(null)" or "dynamic(null)" ? literal : "null";
         return literal.StartsWith("int(") || literal.StartsWith("decimal(")
@@ -139,8 +145,12 @@ public class KustoModificationCommandBatch(
             : literal;
     }
 
-    private static string AssignChangedColumn(string column)
-        => $"{column} = iff(bag_has_key(changes, '{column}'), changes['{column}'], {column})";
+    private static string AssignChangedColumn(IColumnModification column)
+    {
+        var name = column.ColumnName;
+        var changedValue = column.ColumnType == "string" ? $"substring(tostring(changes['{name}']), 1)" : $"changes['{name}']";
+        return $"{name} = iff(bag_has_key(changes, '{name}'), {changedValue}, {name})";
+    }
 
     private static IEnumerable<IColumnModification> KeyColumns(IReadOnlyModificationCommand command)
         => command.ColumnModifications.Where(c => c.IsKey);
