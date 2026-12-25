@@ -92,21 +92,23 @@ public class KustoUpdateBatchTests
         Assert.Contains("\"OffMarketDate\": null", command);
     }
 
-    [Fact]
-    public void Changed_text_is_marked_so_kusto_keeps_guid_and_date_lookalikes_as_written()
+    [Theory]
+    [InlineData("6496285D-C352-474A-92CD-F6A1EDC062FC")]
+    [InlineData("2026-12-22")]
+    public void Changed_text_is_marked_so_kusto_keeps_guid_and_date_lookalikes_as_written(string text)
     {
         var capture = new CaptureAndSuppress();
         using var context = new TestContext(capture, null);
         var item = new Item { Id = "K0001", Name = "Original", Note = "Original" };
         context.Attach(item);
-        item.Name = "6496285D-C352-474A-92CD-F6A1EDC062FC";
+        item.Name = text;
         item.Note = null;
         item.Quantity = 2;
 
         context.SaveChanges();
 
         var command = Assert.Single(capture.Commands);
-        Assert.Contains("\"Name\": \"'6496285D-C352-474A-92CD-F6A1EDC062FC\"", command);
+        Assert.Contains($"\"Name\": \"'{text}\"", command);
         Assert.Contains("\"Note\": \"'\"", command);
         Assert.Contains("\"Quantity\": 2", command);
         Assert.Contains("Name = iff(bag_has_key(changes, 'Name'), substring(tostring(changes['Name']), 1), Name)", command);
@@ -130,6 +132,21 @@ public class KustoUpdateBatchTests
         Assert.Contains("\"ExternalId\": \"'6496285d-c352-474a-92cd-f6a1edc062fc\"", command);
         Assert.Contains("\"State\": \"'Closed\"", command);
         Assert.Contains("\"Payload\": \"'AQID\"", command);
+    }
+
+    [Fact]
+    public void Changed_text_preserves_null_returned_by_value_converter()
+    {
+        var capture = new CaptureAndSuppress();
+        using var context = new TestContext(capture, null);
+        var item = new Item { Id = "K0001", Note = "Original" };
+        context.Attach(item);
+        item.Note = "CLEAR";
+
+        context.SaveChanges();
+
+        var command = Assert.Single(capture.Commands);
+        Assert.Contains("\"Note\": \"'\"", command);
     }
 
     [Fact]
@@ -260,7 +277,11 @@ public class KustoUpdateBatchTests
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            modelBuilder.Entity<Item>(e => e.ToTable("Items").HasKey(x => x.Id));
+            modelBuilder.Entity<Item>(e =>
+            {
+                e.ToTable("Items").HasKey(x => x.Id);
+                e.Property(x => x.Note).HasConversion<string?>(v => v == "CLEAR" ? null : v, v => v);
+            });
             modelBuilder.Entity<Listing>(e => e.ToTable("Listings").HasKey(x => x.Id));
             modelBuilder.Entity<ExternalReference>(e =>
             {
