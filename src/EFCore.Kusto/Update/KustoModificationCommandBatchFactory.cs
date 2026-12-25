@@ -134,6 +134,7 @@ public class KustoModificationCommandBatch(
         {
             var converter = column.TypeMapping?.Converter;
             var value = converter is null ? column.Value : converter.ConvertToProvider(column.Value);
+            // Prevent dynamic literals from inferring GUID/date types; strip the marker in AssignChangedColumn.
             return $"\"'{KustoLiteral.Format(value, "string")[1..]}";
         }
         var literal = KustoLiteral.Format(column.Value, column.ColumnType);
