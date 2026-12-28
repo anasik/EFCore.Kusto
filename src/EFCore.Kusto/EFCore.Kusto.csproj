@@ -8,7 +8,7 @@
 
         <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
         <PackageId>EFCore.Kusto</PackageId>
-        <Version>0.4.0</Version>
+        <Version>0.4.1</Version>
         <Authors>Anas Ismail Khan</Authors>
         <Description>Entity Framework Core provider for Azure Data Explorer (Kusto) with LINQ-to-KQL translation and ASP.NET Core OData compatibility.</Description>
         <PackageTags>efcore;ef;entityframework;kusto;kql;azure;adx;odata;linq</PackageTags>
@@ -21,6 +21,11 @@
         <IncludeSymbols>true</IncludeSymbols>
         <SymbolPackageFormat>snupkg</SymbolPackageFormat>
         <PackageReleaseNotes>
+            Version 0.4.1:
+            - Fixed every Kusto database getting its own EF Core internal service provider and model copy, kept for the life of the process. After 20 databases EF Core raised ManyServiceProvidersCreatedWarning, which throws unless it is configured to log, so the 21st database's context failed. The provider cache key now ignores the cluster, database and credentials, so any number of databases share one provider. TreatNullAsEmpty still gets its own, because it changes the generated queries.
+            - Fixed constants built directly into an expression tree being written with Convert.ToString: a DateOnly became 01/01/2012, a DateTime became 01/01/2012 13:30:00 and a Guid was written bare, and Kusto rejects all three. Every constant is now written through KustoLiteral with its type: datetime(2012-01-01), guid("..."), int(10), real(0). The generated KQL for numeric constants changes, but it stays valid and means the same. This also fixes x ?? 0.0, which was written as coalesce(x, 0) and rejected because 0 is an integer. A value converter's provider value is written, not the model value.
+            - Fixed batched updates rewriting GUID-shaped and ISO date-shaped text in string columns (a GUID was lowercased, a date became a full datetime) because Kusto types text inside the dynamic bag. Text values are now stored exactly as written, the same as inserts.
+
             Version 0.4.0:
             - Added translation of ToLower(), ToUpper(), Trim(), Substring(int), Substring(int, int), IndexOf(string) and string.Length to tolower, toupper, trim, substring, indexof and strlen. These are the OData tolower, toupper, trim, substring, indexof and length filter functions, which used to fail with "Expression not translatable to Kusto", including inside contains(tolower(x), 'y') and $orderby. The CultureInfo and char overloads are not translated and still throw, because Kusto's tolower and toupper are culture-invariant.
             - Added UseNoAuthentication() on KustoDbContextOptionsBuilder, which sends no credentials, for endpoints without authentication such as the local Kusto emulator. The Kusto client refuses to send a token over plain HTTP, so the emulator was unreachable before. It clears any credentials set earlier.

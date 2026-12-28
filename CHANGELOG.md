@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.1]
+### Fixed
+- Every Kusto database got its own EF Core internal service provider, with its own copy of the model, kept for the life of the process. After 20 databases EF Core raised `ManyServiceProvidersCreatedWarning`, which throws unless it is configured to log, so the 21st database's context failed. The provider cache key now ignores the cluster, database and credentials, which are read per context anyway, so any number of databases share one provider. `TreatNullAsEmpty` still gets its own, because it changes the generated queries.
+- Constants built directly into an expression tree were written with `Convert.ToString`: a `DateOnly` became `01/01/2012`, a `DateTime` became `01/01/2012 13:30:00` and a `Guid` was written bare, and Kusto rejects all three (`Raw guid literals are not allowed`). Every constant is now written through `KustoLiteral`, the same as captured variables, with its type: `datetime(2012-01-01)`, `guid("...")`, `int(10)`, `real(0)`. The generated KQL for numeric constants changes, but it stays valid and means the same. This also fixes `x ?? 0.0`, which was written as `coalesce(x, 0)` and rejected because `0` is an integer. A value converter's provider value is written, not the model value.
+- A batched update sends the changed values in a `dynamic({...})` bag, and Kusto types text inside it, so a GUID-shaped string was lowercased and an ISO date string was rewritten as a full datetime when assigned back to a `string` column. Text values are now stored exactly as written, the same as inserts.
+
 ## [0.4.0]
 ### Added
 - `ToLower()`, `ToUpper()`, `Trim()`, `Substring(int)`, `Substring(int, int)`, `IndexOf(string)` and `string.Length` now translate to `tolower`, `toupper`, `trim`, `substring`, `indexof` and `strlen`. These are the OData `tolower`, `toupper`, `trim`, `substring`, `indexof` and `length` filter functions, which used to fail with "Expression not translatable to Kusto", including inside `contains(tolower(x), 'y')` and `$orderby`. The `CultureInfo` and `char` overloads are not translated and still throw, because Kusto's `tolower` and `toupper` are culture-invariant.
